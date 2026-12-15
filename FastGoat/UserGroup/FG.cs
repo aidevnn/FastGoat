@@ -145,15 +145,29 @@ public static partial class FG
 
     public static WordGroup AlternateWG(int n)
     {
-        if (n < 2 || n > 6)
+        if (n < 2 || n > 7)
             throw new GroupException(GroupExceptionType.GroupDef);
 
-        var rg = (n - 2).Range();
         string s0(int e) => $"{(char)('a' + e)}";
-        var r1 = rg.Select(e => $"{s0(e)}3").Glue(", ");
-        var r2 = rg.Grid2D().Where(e => e.t1 < e.t2).Select(e => $"{s0(e.t1)}{s0(e.t2)}{s0(e.t1)}{s0(e.t2)}")
-            .Glue(", ");
-        return WordGroup($"A{n}", $"{r1}, {r2}");
+        var seq0 = (n - 2).SeqLazy().Select((k, i) => $"{s0(i)}{3}");
+        var seq1 = (n - 2).Range().Grid2D().Where(e => e.t1 < e.t2).Select(e => $"{s0(e.t1)}{s0(e.t2)}{s0(e.t1)}{s0(e.t2)}");
+        var all = seq0.Concat(seq1).Glue(", ");
+        
+        return WordGroup($"Alt{n}", $"{all}");
+    }
+
+    public static WordGroup SymmetricWG(int n)
+    {
+        if (n < 2 || n > 7)
+            throw new GroupException(GroupExceptionType.GroupDef);
+
+        char s0(int e) => (char)('a' + e);
+        var seq0 = (n - 1).SeqLazy().Select(i => i == 0 ? 2 : 3).Select((k, i) => $"{s0(i)}{k}");
+        var seq1 = n == 2 ? new string[0] : n == 3 ? ["abab"] : ["abac-1", "acab-1"];
+        var seq2 = (n - 1).SeqLazy().Skip(3).Select(i => $"a{s0(i)}a{s0(i)}-1");
+        var seq3 = (n - 2).Range(1).Grid2D().Where(e => e.t1 < e.t2).Select(e => $"{s0(e.t1)}{s0(e.t2)}{s0(e.t1)}{s0(e.t2)}");
+        var all = seq0.Concat([..seq1, ..seq2, ..seq3]).Glue(", ");
+        return WordGroup($"Symm{n}", $"{all}");
     }
 
     public static SemiDirectProduct<ZnInt, ZnInt> DihedralSdp(int n)
@@ -232,7 +246,7 @@ public static partial class FG
             .DistinctBy(e => e.r == 1 ? (e.m * e.n, 1, 1) : e)
             .ToArray();
     }
-    
+
     public static int[] FrobeniusGetR(int m, int n)
     {
         return MetaCyclicSdpGetR(m, n).Where(r => IntExt.Gcd(m, n * (r - 1)) == 1).ToArray();
@@ -270,7 +284,7 @@ public static partial class FG
     }
 
     public static WordGroup DiCyclic(int n) =>
-        new(int.IsPow2(4 * n) ? $"Q{4 * n}" : $"Dic{n}", $"a{n} = b2, b2 = abab");
+        new(int.IsPow2(4 * n) ? $"Q{4 * n}" : $"Dic{n}", $"a{n} = b2, bab-1 = a-1");
 
     public static WordGroup DiCyclicThreeGens(int n)
         => new(int.IsPow2(4 * n) ? $"Q{4 * n}" : $"Dic{n}", $"a-1bc, abcb-2, abc-{n - 1}");
@@ -421,7 +435,7 @@ public static partial class FG
         var theta = Group.Hom(c2, Group.HomomorphismMap(c2, aut, pMap));
         return Group.SemiDirectProd($"MM{n1 * 2}", cn, theta, c2);
     }
-    
+
     public static ConcreteGroup<Mat> ModularMaxGL2p(int n)
     {
         var n1 = 1 << (n - 1);
