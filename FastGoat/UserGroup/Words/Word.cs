@@ -31,7 +31,7 @@ public struct Word : IElt<Word>
         if (compLength != 0)
             return compLength;
 
-        return _word.SequenceCompareTo(other._word);
+        return string.Compare(_word, other._word, StringComparison.CurrentCulture);
     }
 
     public int Hash { get; }
