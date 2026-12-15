@@ -283,7 +283,7 @@ public static class EnumerableExt
         var nb = enumerable.Count();
         return IntExt.YieldAllCombs(nb).Select(comb => comb.Zip(enumerable).Where(e => e.First).Select(e => e.Second).ToArray());
     }
-
+    
     /// <summary>
     /// Generates all possible combinations of elements in a given sequence with at least m elements.
     /// </summary>
@@ -300,17 +300,17 @@ public static class EnumerableExt
     }
 
     /// <summary>
-    /// Generates all possible combinations of elements in a given sequence with at more m elements.
+    /// Generates all combinations of k elements from a set of n elements.
     /// </summary>
     /// <typeparam name="T">The type of the elements in the sequence.</typeparam>
-    /// <param name="m">The maximum elements of the combinaison.</param>
+    /// <param name="k">The number of elements in each combination.</param>
     /// <param name="seq">The sequence of elements to generate combinations from.</param>
     /// <returns>An enumerable of arrays containing all possible combinations of elements from the given sequence.</returns>
-    public static IEnumerable<T[]> AllCombinationsToMofN<T>(this IEnumerable<T> seq, int m)
+    public static IEnumerable<T[]> AllCombinationsKinN<T>(this IEnumerable<T> seq, int k)
     {
         var enumerable = seq as T[] ?? seq.ToArray();
-        var n = enumerable.Count();
-        return IntExt.YieldAllCombsToMofN(m, n)
+        var nb = enumerable.Count();
+        return IntExt.YieldCombsKinN(k, nb)
             .Select(comb => comb.Zip(enumerable).Where(e => e.First).Select(e => e.Second).ToArray());
     }
 

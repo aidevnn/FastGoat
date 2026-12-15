@@ -39,14 +39,14 @@ public static partial class Group
         return (g, xH) => cosets[grG.Op(g, xH.X)];
     }
 
-    public static bool IsInvariant<T1, T2>(this GroupAction<T1, T2> act, T1 g, T2 x) 
+    public static bool IsInvariant<T1, T2>(this GroupAction<T1, T2> act, T1 g, T2 x)
         where T1 : struct, IElt<T1>
         where T2 : struct, IElt<T2>
     {
         return act(g, x).Equals(x);
     }
 
-    public static HashSet<T1> Stabs<T1, T2>(ConcreteGroup<T1> gr, GroupAction<T1, T2> act, T2 x)
+    public static HashSet<T1> Stabs<T1, T2>(IEnumerable<T1> gr, GroupAction<T1, T2> act, T2 x)
         where T1 : struct, IElt<T1>
         where T2 : struct, IElt<T2>
     {
@@ -57,9 +57,8 @@ public static partial class Group
         where T1 : struct, IElt<T1>
         where T2 : struct, IElt<T2>
     {
-        HashSet<T2> set = new() { x };
-        Queue<T2> q = new Queue<T2>();
-        q.Enqueue(x);
+        HashSet<T2> set = new([x]);
+        Queue<T2> q = new Queue<T2>([x]);
         while (q.Count != 0)
         {
             var x0 = q.Dequeue();
@@ -74,29 +73,32 @@ public static partial class Group
         return set;
     }
 
+    public static Dictionary<T2, HashSet<T2>> AllOrbitClasses<T1, T2>(ConcreteGroup<T1> gr, T2[] set, GroupAction<T1, T2> act)
+        where T1 : struct, IElt<T1>
+        where T2 : struct, IElt<T2>
+    {
+        var allOrbits = new HashSet<T2>();
+        var orbitClasses = new Dictionary<T2, HashSet<T2>>();
+        var gens = gr.GetGenerators().ToHashSet();
+        foreach (var x in set)
+        {
+            if (allOrbits.Contains(x))
+                continue;
+
+            var orbx = Orbits(gens, act, x);
+            if (!allOrbits.Overlaps(orbx))
+                allOrbits.UnionWith(orbitClasses[x] = orbx);
+        }
+
+        return orbitClasses;
+    }
+
     public static Dictionary<T2, (HashSet<T1> Stabx, HashSet<T2> Orbx)> AllOrbits<T1, T2>(ConcreteGroup<T1> gr,
         T2[] set, GroupAction<T1, T2> act)
         where T1 : struct, IElt<T1>
         where T2 : struct, IElt<T2>
     {
-        var xsets = new HashSet<T2>();
-        var allStabsOrbits = new Dictionary<T2, (HashSet<T1> Stabx, HashSet<T2> Orbx)>();
-        var gens = gr.GetGenerators().ToHashSet();
-        foreach (var x in set)
-        {
-            if (xsets.Contains(x))
-                continue;
-            
-            var orbx = Orbits(gens, act, x);
-            if (!xsets.Overlaps(orbx))
-            {
-                var stabx = Stabs(gr, act, x);
-                allStabsOrbits[x] = (stabx, orbx);
-            }
-            xsets.UnionWith(orbx);
-        }
-
-        return allStabsOrbits;
+        return AllOrbitClasses(gr, set, act).ToDictionary(e => e.Key, e => (Stabs(gr, act, e.Key), e.Value));
     }
 
     public static Dictionary<T, (HashSet<T> Stabx, HashSet<T> Orbx)> AllOrbits<T>(ConcreteGroup<T> gr, GroupAction<T, T> act)
@@ -339,7 +341,7 @@ public static partial class Group
         v.First().Name = g.Name;
         return table;
     }
-    
+
     public static AllSubgroups<T> AllSubgroups<T>(this ConcreteGroup<T> g) where T : struct, IElt<T>
     {
         return new AllSubgroups<T>(g);
@@ -440,7 +442,8 @@ public static partial class Group
         where T : struct, IElt<T>
     {
         var dec = IntExt.PrimesDec(g.Count());
-        return dec.Keys.Order().Select(p => SylowPSubgroup(g, p)).ToDictionary(e => e.pSylow, e => e.Conjs, new GroupSetEquality<T>());
+        return dec.Keys.Order().Select(p => SylowPSubgroup(g, p))
+            .ToDictionary(e => e.pSylow, e => e.Conjs, new GroupSetEquality<T>());
     }
 
     public static Dictionary<ConcreteGroup<T>, List<ConcreteGroup<T>>> AllSylowPSubgroups<T>
@@ -453,7 +456,8 @@ public static partial class Group
         return tableSubgroups.Where(kv => prs.Contains(kv.Key.Count())).ToDictionary(kv => kv.Key, kv => kv.Value);
     }
 
-    public static List<ConcreteGroup<T>> AllNormalSubgroups<T>(Dictionary<ConcreteGroup<T>, List<ConcreteGroup<T>>> tableSubgroups)
+    public static List<ConcreteGroup<T>> AllNormalSubgroups<T>(
+        Dictionary<ConcreteGroup<T>, List<ConcreteGroup<T>>> tableSubgroups)
         where T : struct, IElt<T>
     {
         return tableSubgroups.Where(kv => kv.Value.Count == 1).Select(kv => kv.Key).ToList();
@@ -476,7 +480,8 @@ public static partial class Group
         return allMax;
     }
 
-    public static IEnumerable<List<ConcreteGroup<T>>> SubGroupsLattice<T>(List<ConcreteGroup<T>> allSubGr) where T : struct, IElt<T>
+    public static IEnumerable<List<ConcreteGroup<T>>> SubGroupsLattice<T>(List<ConcreteGroup<T>> allSubGr)
+        where T : struct, IElt<T>
     {
         var g0 = allSubGr.MaxBy(g => g.Count());
         if (g0 is not null)
@@ -771,7 +776,7 @@ public static partial class Group
 
         return gens;
     }
-    
+
     public static T[] RecreateGenerators<T>(ConcreteGroup<T> g) where T : struct, IElt<T>
     {
         var classes = AllOrbits(g, ByConjugate(g)).ToDictionary(e => e.Key, e => e.Value.Orbx);
@@ -787,31 +792,33 @@ public static partial class Group
         return UniqueGenerators(g, gens.ToArray()).uniqueGenerators.ToArray();
     }
 
-    public static ConcreteGroup<T> FactorGroup<T>(ConcreteGroup<T> G, ConcreteGroup<T> N) where T : struct, IElt<T>
+    public static ConcreteGroup<T> FactorGroup<T>(ConcreteGroup<Coset<T>> K) where T : struct, IElt<T>
     {
-        if (!IsNormalSubgroup(G, N))
-            throw new GroupException(GroupExceptionType.NotNormal);
-
-        if (N.Order == G.Order)
-            return G.C1;
-
-        if (N.Order == 1)
-            return G;
-
+        var (G, N) = (K.Neutral().G, K.Neutral().H);
         var nSet = N.ToHashSet();
-        var quo = G.Over(N);
-        var gensQuo = RecreateGenerators(quo);
-        var gensFact = gensQuo.ToDictionary(e => e, e => quo.ElementsOrders[e])
+        var gensQuo = RecreateGenerators(K);
+        var gensFact = gensQuo.ToDictionary(e => e, e => K.ElementsOrders[e])
             .Select(e => e.Key.Where(f => e.Value == G.ElementsOrders[f] && !N.Contains(f)).ToArray())
             .Where(l => l.Length != 0)
             .MultiLoop().Select(l => l.ToArray())
             .FirstOrDefault(l =>
             {
                 var kSet = GenerateElements(G, l);
-                return kSet.Count == quo.Order && kSet.Intersect(nSet).Count() == 1;
+                return kSet.Count == K.Order && kSet.Intersect(nSet).Count() == 1;
             }, [G.Neutral()]);
 
-        return Generate(quo.Name, G, gensFact);
+        return Generate(K.Name, G, gensFact);
+    }
+
+    public static ConcreteGroup<T> FactorGroup<T>(ConcreteGroup<T> G, ConcreteGroup<T> N) where T : struct, IElt<T>
+    {
+        if (N.Order == G.Order)
+            return G.C1;
+
+        if (N.Order == 1)
+            return G;
+
+        return FactorGroup(G.Over(N));
     }
 
     public static ConcreteGroup<Coset<T>> Over2<T>(this ConcreteGroup<T> G, ConcreteGroup<T> N) where T : struct, IElt<T>
@@ -823,19 +830,13 @@ public static partial class Group
         if (N.Order == G.Order || N.Order == 1)
             return quo;
 
-        var K = FactorGroup(G, N);
-        var gensFact = K.GetGenerators().ToArray();
-
+        var K = FactorGroup(quo);
         if (K.Order == 1)
             return quo;
-
-        var map = K.Select(x => new Coset<T>(G, N, x))
-            .SelectMany(c => c.Select(e => (e, c)))
-            .ToDictionary(e => e.e, e => e.c);
-        var quo2 = new Quotient<T>(map);
-        return Generate(K.Name, quo2, gensFact.Select(e => map[e]).ToArray());
+        
+        var gensFact = K.GetGenerators().ToArray();
+        return Generate(K.Name, new Quotient<T>(G, N, fill: false), gensFact.Select(x => new Coset<T>(G, N, x)).ToArray());
     }
-
     
     extension<T>(IGroup<T> g) where T : struct, IElt<T>
     {

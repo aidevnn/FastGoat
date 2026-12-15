@@ -5,7 +5,7 @@ namespace FastGoat.Structures.GenericGroup;
 
 public class Quotient<T> : IGroup<Coset<T>> where T : struct, IElt<T>
 {
-    public Quotient(ConcreteGroup<T> grG, ConcreteGroup<T> grH)
+    public Quotient(ConcreteGroup<T> grG, ConcreteGroup<T> grH, bool fill = true)
     {
         G = grG;
         H = grH;
@@ -24,8 +24,16 @@ public class Quotient<T> : IGroup<Coset<T>> where T : struct, IElt<T>
             OpTable = new();
         }
         
-        Map = Group.Cosets(G, H);
-        Elements = Map.Values.ToHashSet();
+        if(fill)
+        {
+            Map = Group.Cosets(G, H);
+            Elements = Map.Values.ToHashSet();
+        }
+        else
+        {
+            Map = new();
+            Elements = new();
+        }
     }
 
     public Quotient(Dictionary<T, Coset<T>> map)
@@ -53,7 +61,19 @@ public class Quotient<T> : IGroup<Coset<T>> where T : struct, IElt<T>
 
     private Dictionary<T, Coset<T>> Map { get; }
     private HashSet<Coset<T>> Elements { get; }
-    public Coset<T> GetRepresentative(T x) => Map[x];
+
+    public Coset<T> GetRepresentative(T x)
+    {
+        if (Map.TryGetValue(x, out var cx))
+            return cx;
+
+        cx = new Coset<T>(G, H, x);
+        Elements.Add(cx);
+        foreach (var xj in cx)
+            Map[xj] = cx;
+
+        return cx;
+    }
     public ConcreteGroup<T> G { get; }
     public ConcreteGroup<T> H { get; }
     private int Ord { get; }

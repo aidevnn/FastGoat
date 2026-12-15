@@ -1028,6 +1028,18 @@ public static class IntExt
     /// <param name="a">The dividend.</param>
     /// <param name="p">The divisor.</param>
     /// <returns>The remainder of a divided by p.</returns>
+    public static int AmodPSigned(int a, int p)
+    {
+        int r = AmodP(a, p);
+        return r * 2 > p ? r - p : r;
+    }
+
+    /// <summary>
+    /// Calculates the remainder of a divided by p.
+    /// </summary>
+    /// <param name="a">The dividend.</param>
+    /// <param name="p">The divisor.</param>
+    /// <returns>The remainder of a divided by p.</returns>
     public static long AmodPlong(long a, long p)
     {
         long r = a % p;

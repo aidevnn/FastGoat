@@ -6,7 +6,7 @@ namespace FastGoat.Structures;
 
 public static partial class Group
 {
-    private const int StorageCapacity = 1000;
+    private const int StorageCapacity = 1025;
     private static bool StorageState = true;
 
     public static void ActivedStorage(bool state = true) => StorageState = state;
@@ -49,7 +49,7 @@ public static partial class Group
     {
         return seq.Aggregate(g.Neutral(), (acc, e) => g.Op(acc, e));
     }
-    
+
     public static T Commute<T>(this IGroup<T> g, T x, T y) where T : struct, IElt<T>
     {
         return g.OpSeq(g.Invert(x), g.Invert(y), x, y);
@@ -134,11 +134,11 @@ public static partial class Group
         {
             if (tmp1.Equals(b))
                 return i;
-        
+
             tmp1 = g.Op(tmp1, a);
             L[tmp1] = i + 1;
         }
-    
+
         if (tmp1.Equals(b))
             return m;
 
@@ -153,7 +153,7 @@ public static partial class Group
         throw new($"{g.Name} ord={ord}; a={a} b={b}");
     }
 
-    public static ReadOnlyDictionary<T, int> ElementsOrdersBSGS<T>(IGroup<T> g, IEnumerable<T> elts, int ord) 
+    public static ReadOnlyDictionary<T, int> ElementsOrdersBSGS<T>(IGroup<T> g, IEnumerable<T> elts, int ord)
         where T : struct, IElt<T>
     {
         var orders = elts.ToDictionary(a => a, a => BSGS(g, a, g.Neutral(), ord));
@@ -196,7 +196,7 @@ public static partial class Group
         CosetType cosetType = CosetType.Both) where T : struct, IElt<T>
     {
         var setH = grH.ToHashSet();
-        var setG = grG.ToHashSet();
+        var setG = grG.Order().ToHashSet();
         var cosets = new Dictionary<T, Coset<T>>(setG.Count / setH.Count);
         if (!setH.IsSubsetOf(setG) || !grH.BaseGroup.Equals(grG.BaseGroup))
             throw new GroupException(GroupExceptionType.NotSubGroup);
@@ -205,13 +205,13 @@ public static partial class Group
         foreach (var h in setH)
             cosets[h] = ngH;
 
-        foreach (var x in grG.Order())
+        setG.ExceptWith(ngH);
+        while (setG.Any())
         {
-            if (cosets.ContainsKey(x))
-                continue;
-
+            var x = setG.First();
             var xi = grG.Invert(x);
             var coset = new Coset<T>(grG, grH, x, cosetType);
+            setG.ExceptWith(coset);
             foreach (var e in coset)
             {
                 cosets[e] = coset;

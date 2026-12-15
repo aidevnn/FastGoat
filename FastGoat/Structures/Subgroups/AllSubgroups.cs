@@ -52,7 +52,7 @@ public readonly struct AllSubgroups<T> : IEnumerable<SubgroupConjugates<T>>, IEq
 
     public AllSubgroups<T> Restriction(ConcreteGroup<T> g)
     {
-        if (g.Count() == Parent.Count())
+        if (g.Order == Parent.Count())
             return this;
 
         return new(AllSubgroupConjugates
@@ -103,7 +103,7 @@ public readonly struct AllSubgroups<T> : IEnumerable<SubgroupConjugates<T>>, IEq
         var allMax = new HashSet<SubgroupConjugates<T>>();
         foreach (var h in AllSubgroupConjugates.Where(cj => cj.IsSubClassOf(top)))
         {
-            allMax.ExceptWith(allMax.Where(h0 => h0.IsSubClassOf(h)));
+            allMax.RemoveWhere(h0 => h0.IsSubClassOf(h));
             if (allMax.All(h0 => !h.IsSubClassOf(h0)))
                 allMax.Add(h);
         }
@@ -116,7 +116,7 @@ public readonly struct AllSubgroups<T> : IEnumerable<SubgroupConjugates<T>>, IEq
         var allMax = new HashSet<SubgroupConjugates<T>>();
         foreach (var h in AllSubgroupConjugates.Where(cj => cj.IsNormal && cj.IsSubClassOf(top)))
         {
-            allMax.ExceptWith(allMax.Where(h0 => h0.IsSubClassOf(h)));
+            allMax.RemoveWhere(h0 => h0.IsSubClassOf(h));
             if (allMax.All(h0 => !h.IsSubClassOf(h0)))
                 allMax.Add(h);
         }
@@ -134,7 +134,7 @@ public readonly struct AllSubgroups<T> : IEnumerable<SubgroupConjugates<T>>, IEq
         DecomposeProducts(SubgroupConjugates<T>[] subgnormals)
     {
         var normals = new Queue<SubgroupConjugates<T>>(subgnormals);
-        var og = Parent.Count();
+        var og = Parent.Order;
         var allProds = new List<(SubgroupConjugates<T>, SubgroupConjugates<T>, bool)>();
         while (normals.Any())
         {
@@ -142,11 +142,11 @@ public readonly struct AllSubgroups<T> : IEnumerable<SubgroupConjugates<T>>, IEq
             allProds.AddRange(AllSubgroupConjugates.Where(cj =>
                     cj.IsProperNormal && !cj.IsTrivial &&
                     cj.Order * H.Order == og && H.Order <= cj.Order &&
-                    cj.Representative.Intersect(H.Representative).Count() == 1)
+                    cj.Representative.IntersectCount(H.Representative) == 1)
                 .Select(K => (H, K, true)));
             allProds.AddRange(AllSubgroupConjugates.Where(cj =>
                     cj.IsProper && !cj.IsNormal && !cj.IsTrivial && cj.Order * H.Order == og &&
-                    cj.Representative.Intersect(H.Representative).Count() == 1)
+                    cj.Representative.IntersectCount(H.Representative) == 1)
                 .Select(K => (H, K, false)));
         }
 
@@ -158,15 +158,10 @@ public readonly struct AllSubgroups<T> : IEnumerable<SubgroupConjugates<T>>, IEq
         if (H.Conjugates.Count != 1)
             throw new GroupException(GroupExceptionType.NotNormal);
 
-        var og = Parent.Count();
-        return AllSubgroupConjugates.Where(cj =>
-                cj.IsNormal && !cj.IsTrivial && cj.Order * H.Order == og &&
-                cj.Representative.Intersect(H.Representative).Count() == 1)
-            .Select(K => (K, true))
-            .Concat(AllSubgroupConjugates.Where(cj =>
-                    !cj.IsNormal && !cj.IsTrivial && cj.Order * H.Order == og &&
-                    cj.Representative.Intersect(H.Representative).Count() == 1)
-                .Select(K => (K, false)));
+        var og = Parent.Order;
+        return AllSubgroupConjugates
+            .Where(cj => !cj.IsTrivial && cj.Order * H.Order == og && cj.Representative.IntersectCount(H.Representative) == 1)
+            .Select(cj => (cj, cj.IsNormal));
     }
 
     public void Naming()
@@ -222,7 +217,7 @@ public readonly struct AllSubgroups<T> : IEnumerable<SubgroupConjugates<T>>, IEq
     public List<SubgroupConjugates<T>>[] MaximalSubgroupSeries()
     {
         var g = ParentClass;
-        var all = MaximalSubgroups().Select(m => new List<SubgroupConjugates<T>>() { g, m }).ToList();
+        var all = new List<List<SubgroupConjugates<T>>>([new([g])]);
         var sz = 0;
         while (all.Sum(s => s.Count) != sz)
         {
@@ -249,7 +244,7 @@ public readonly struct AllSubgroups<T> : IEnumerable<SubgroupConjugates<T>>, IEq
     private List<SubgroupConjugates<T>> GetChiefSerie(List<SubgroupConjugates<T>> serie) =>
         serie.Where(cj => cj.IsNormal).ToList();
 
-    private List<SubgroupConjugates<T>> GetCompositionSerie(List<SubgroupConjugates<T>> serie)
+    public List<SubgroupConjugates<T>> GetCompositionSerie(List<SubgroupConjugates<T>> serie)
     {
         var compSerie = new List<SubgroupConjugates<T>>();
         var queue = new Queue<SubgroupConjugates<T>>(serie);
@@ -357,7 +352,6 @@ public readonly struct AllSubgroups<T> : IEnumerable<SubgroupConjugates<T>>, IEq
             comp.AddTo(compSeries);
         }
 
-        compSeries.ExceptWith(chiefSeries);
         var allSeries = new Dictionary<SerieType, Serie<T>[]>()
         {
             [SerieType.Serie] = series,
@@ -438,7 +432,7 @@ public readonly struct AllSubgroups<T> : IEnumerable<SubgroupConjugates<T>>, IEq
 
     public ConcreteGroup<T> FittingSubGroup()
     {
-        if (Parent.Count() == 1)
+        if (Parent.Order == 1)
             return AllSubgroupConjugates.First(cj => cj.IsTrivial).Representative;
 
         var fit = AllSubgroupConjugates.Where(cj => cj.IsProperNormal)

@@ -9,11 +9,12 @@ namespace FastGoat.UserGroup;
 
 public static partial class FG
 {
+    public static Perm NeutralPerm(int n) => new Sn(n).Neutral();
     public static Perm ConcatPerm(params Perm[] perms)
     {
         var perms0 = perms.Where(e => e.Sn.N != 1).ToArray();
         if (perms0.Length == 0)
-            return new Sn(1).Neutral();
+            return NeutralPerm(1);
 
         var Ns = perms0.Select(p => p.Sn.N).ToArray();
         var sn = new Sn(Ns.Sum());
@@ -22,12 +23,11 @@ public static partial class FG
         return sn.CreateElementTable(table);
     }
 
-    public static Perm ConcatPerm(params int[] orders) => FG.ConcatPerm(orders.Select(o => FG.Cycles(o)).ToArray());
-
-    public static Perm PaddingRight(Perm perm, int pad) => pad == 0 ? perm : ConcatPerm(perm, (new Sn(pad)).Neutral());
-    public static Perm PaddingLeft(Perm perm, int pad) => pad == 0 ? perm : ConcatPerm((new Sn(pad)).Neutral(), perm);
+    public static Perm ConcatPerm(params int[] orders) => ConcatPerm(orders.Select(o => Cycles(o)).ToArray());
+    public static Perm PaddingRight(Perm perm, int pad) => pad == 0 ? perm : ConcatPerm(perm, NeutralPerm(pad));
+    public static Perm PaddingLeft(Perm perm, int pad) => pad == 0 ? perm : ConcatPerm(NeutralPerm(pad), perm);
     public static Perm Padding(int padLeft, Perm perm, int padRight) => PaddingLeft(PaddingRight(perm, padRight), padLeft);
-    public static Perm Repeat(Perm a, int k) => FG.ConcatPerm(Enumerable.Repeat(a, k).ToArray());
+    public static Perm Repeat(Perm a, int k) => ConcatPerm(Enumerable.Repeat(a, k).ToArray());
     static Perm[] CyclesSplit(int m)
     {
         var dec = IntExt.PrimesDec(m).Select(e => e.Key.Pow(e.Value)).Order().ToArray();
@@ -37,10 +37,20 @@ public static partial class FG
     public static Perm Cycles(int m, bool split = true)
     {
         if (m == 1)
-            return new Sn(1).Neutral();
+            return NeutralPerm(1);
 
         return split ? ConcatPerm(CyclesSplit(m)) : new Sn(m).Cycle(m.Range(1));
     }
+    public static (Perm a, Perm b) ExceptionalPerm(Perm a, int k, int r = 1)
+    {
+        if (k % r != 0)
+            throw new();
+        var b = Repeat(a, k / r);
+        var c = ConcatPerm((k / r).SeqLazy(1).Select(i => a ^ (i * r)).ToArray());
+        return (b, c);
+    }
+
+    public static (Perm a, Perm b) ExceptionalPerm(int k, int r = 1, bool split = false) => ExceptionalPerm(Cycles(k, split), k, r);
 
     public static (string name, Sn sn, Perm[] gens) AbelianPermGens(params int[] seq0)
     {
@@ -140,10 +150,13 @@ public static partial class FG
 
     public static ConcreteGroup<Perm> Alternate(int n)
     {
-        if (n < 3)
+        if (n < 2)
             throw new GroupException(GroupExceptionType.GroupDef);
-
+        
         var sn = new Sn(n);
+        if (n == 2)
+            return Group.Generate($"Alt{n}", sn, sn.Neutral());
+        
         var gi = (n - 2).Range(3).Select(i => sn[(1, 2, i)]).ToArray();
         return Group.Generate($"Alt{n}", sn, gi);
     }
@@ -238,7 +251,7 @@ public static partial class FG
         return (Group.Generate(aut.Name, sn, gens), idx);
     }
 
-    public static (ConcreteGroup<Perm> G, ConcreteGroup<Perm> autG, Dictionary<Perm, int> idx)
+    public static (ConcreteGroup<Perm> G, ConcreteGroup<Perm> autG, Dictionary<T, Perm> idx)
         RegPermAutGroup<T>(ConcreteGroup<T> G) where T : struct, IElt<T>
     {
         var sn = new Sn(G.Count());
@@ -256,7 +269,7 @@ public static partial class FG
             .Select(e => sn.CreateElementTable(e.OrderBy(f => f.Key).Select(f => f.Value).ToArray()))
             .ToArray();
         var autGreg = Group.Generate(autG.Name, sn, gens);
-        return (Greg, autGreg, mapReg.ToDictionary(e => e.Value, e => mapEltIdx[e.Key]));
+        return (Greg, autGreg, mapReg);
     }
 
     public static (Perm a, Perm b, Perm[] gensUn) AutomorphismDihedralGens(int n)

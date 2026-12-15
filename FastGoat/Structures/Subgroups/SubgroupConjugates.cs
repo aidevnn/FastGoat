@@ -110,6 +110,7 @@ public struct SubgroupConjugates<T> : IElt<SubgroupConjugates<T>> where T : stru
     public bool Equals(SubgroupConjugates<T> other) => Hash == other.Hash && 
                                                        Parent.SetEquals(other.Parent) &&
                                                        Conjugates.Any(e => e.SetEquals(other.Representative));
+    public bool Equals(IEnumerable<T> other) => Conjugates.Any(e => e.SetEquals(other));
     
     public int CompareTo(SubgroupConjugates<T> other) => OST.CompareTo(other.OST);
 
