@@ -39,7 +39,6 @@ public readonly struct PCseq<T> : IElt<PCseq<T>> where T : struct, IElt<T>
     public bool IsTrivial => Dim == 0;
     public int Order { get; }
     public int Dim { get; }
-    public PCseq<T> Append(T xi, int ri) => new([..X, xi], [..R, ri]);
     public PCseq<T> Prepend(T xi, int ri) => new([xi, ..X], [ri, ..R]);
     
     public bool Equals(PCseq<T> other) => Dim == other.Dim && X.SequenceEqual(other.X);

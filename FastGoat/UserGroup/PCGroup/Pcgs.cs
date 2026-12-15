@@ -41,7 +41,7 @@ public readonly struct Pcgs<T> : IElt<Pcgs<T>> where T : struct, IElt<T>
     public bool IsSimpleCycleOnly { get; }
     public int Dim => X.Length;
 
-    public bool IsConsistant => PCGroup.SRelators(this).All(e => e.eis.All(ei => ei == 0));
+    public bool IsSplit => PCGroup.SRelators(this).All(e => e.eis.All(ei => ei == 0));
 
     public Dictionary<T, int[]> ExpVectorPrepend(T xi, int ri)
     {
