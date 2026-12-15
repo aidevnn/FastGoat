@@ -83,6 +83,16 @@ public static class StringExt
         return Reduce(letters);
     }
 
+    static string GapFormat(string fg, string word) => ParseReducedWord(word).Select(c => OneLetterGAP(fg, c)).Glue(" * ");
+
+    public static string ExportGap(string relators, string gName = "G", string fgName = "fg")
+    {
+        var gens = relators.Where(char.IsLetter).Select(char.ToLower).Distinct().Ascending().ToArray();
+        var fg = $"{fgName}:=FreeGroup([{gens.Glue(",", "\"{0}\"")}])";
+        var rels = relators.Replace(" ", "").Split(",").Select(s => GapFormat(fgName, s)).Glue(", ");
+        return $"{fg};; {gName}:=fg/[{rels}];";
+    }
+
     static string ExtendLetters((char c, int pow) e)
     {
         var c0 = e.pow < 0 ? char.ToUpper(e.c) : e.c;
@@ -90,10 +100,8 @@ public static class StringExt
         return String.Join("", Enumerable.Repeat(c0, p0));
     }
 
-    static string OneLetter((char c, int pow) e)
-    {
-        return e.pow == 1 ? $"{e.c}" : $"{e.c}{e.pow}";
-    }
+    static string OneLetter((char c, int pow) e) => e.pow == 1 ? $"{e.c}" : $"{e.c}{e.pow}";
+    static string OneLetterGAP(string fg, (char c, int pow) e) => e.pow == 1 ? $"{fg}.{e.c}" : $"{fg}.{e.c}^{e.pow}";
 
     static string ExtendLetters(IEnumerable<(char c, int pow)> letters) => letters.Select(ExtendLetters).Glue();
     public static string ReducedWordForm1(string word) => ParseReducedWord(word).Select(OneLetter).Glue();
