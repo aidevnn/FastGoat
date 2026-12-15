@@ -105,6 +105,7 @@ public struct Perm : IElt<Perm>
         return x * a * (x ^ -1);
     }
 
+    public Perm Pow(int k) => Sn.Times(this, k);
     public GroupSubset<Perm> ActOn(GroupSubset<Perm> set)
     {
         var x = this;

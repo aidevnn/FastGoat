@@ -29,3 +29,19 @@ using FastGoat.UserGroup.Words.Tools;
 //////////////////////////////////
 
 Console.WriteLine("Hello World");
+
+Perm.Style = DisplayPerm.CyclesComma;
+
+{
+    var G = FG.WordGroup("D16 x: C2", "a2, b2, c8, aba = bc4, aca = c-1, bcb = c"); // Gap SmallGroup(32,42)
+
+    var (c, b) = UGCraft.RegularAbelian(8, 2).Deconstruct();
+    var C8C2 = Group.Generate("C8 x C2", c.Sn, c, b);
+    DisplayGroup.HeadNames(C8C2);
+    Console.WriteLine(new { c, b });
+
+    var a = UGCraft.InnerAutMatrix(new() { [b] = b * c.Pow(4), [c] = c ^ -1 }).First(a => a.Order == 2);
+    var G1 = GroupCraft.DirectProduct(C8C2, Group.Generate("C2", a.Sn, a));
+    DisplayGroup.HeadOrdersGenerators(G1);
+    GroupCraft.DisplayAreIsomorphic(G, G1);
+}

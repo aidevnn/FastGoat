@@ -222,43 +222,30 @@ public static class UGCraft
 
     public static IEnumerable<Perm> InnerAutMatrix(Perm a, Perm b)
     {
-        var Ha = Group.Generate("Ha", a.Sn, a);
-        var aut = Group.AutomorphismMap(Ha, new() { [a] = b });
-        var autBase = Group.AutBase(Ha);
-        return InnerAutMatrix(new Automorphism<Perm>(autBase, aut));
+        return InnerAutMatrix(new() { [a] = b });
+    }
+    
+    public static IEnumerable<Perm> HolCnMatrix(Perm a)
+    {
+        var Ca = Group.Generate("Ha", a.Sn, a);
+        var autCa = Group.AutomorphismGroup(Ca);
+        return autCa.SelectMany(aut => InnerAutMatrix(new() { [a] = aut[a] }));
     }
 
     public static IEnumerable<Perm> InnerAutMatrix(Dictionary<Perm, Perm> pmap)
     {
         var a = pmap.First().Key;
-        var H = Group.Generate("H", a.Sn, pmap.Keys.ToArray());
-        var autBase = Group.AutBase(H);
-        DisplayGroup.HeadOrders(H);
-        var aut = new Automorphism<Perm>(autBase, Group.AutomorphismMap(H, pmap));
-        Console.WriteLine($"aut:{aut} in {a.Sn}\n");
-        return InnerAutMatrix(aut);
-    }
-
-    public static IEnumerable<Perm> HolCnMatrix(Perm a)
-    {
-        var Ca = Group.Generate("Ha", a.Sn, a);
-        var autCa = Group.AutomorphismGroup(Ca);
-        return autCa.SelectMany(aut => InnerAutMatrix(aut));
-    }
-
-    public static IEnumerable<Perm> InnerAutMatrix(Automorphism<Perm> aut)
-    {
-        var G = aut.Domain;
+        var G = Group.Generate("H", a.Sn, pmap.Keys.ToArray());
         var sn = G.Neutral().Sn;
         var n = sn.N;
         var xis = Ring.Polynomial(ZnInt.ZnZero(2), (n * n).SeqLazy(1).Select(i => $"x{i}").ToArray());
         var Mx = xis.ToKMatrix(n);
         var rowsM = Mx.Rows.Select(r => r.ToXSet()).ToArray();
         var colsM = Mx.Cols.Select(c => c.ToXSet()).ToArray();
-        var sys = G.GetGenerators().Select(a =>
+        var sys = pmap.Select(e =>
             {
-                var Ma = MatrixExt.Permutation(a.Table).Select(i => i * Mx.KOne).ToKMatrix(n);
-                var Mb = MatrixExt.Permutation(aut[a].Table).Select(i => i * Mx.KOne).ToKMatrix(n);
+                var Ma = MatrixExt.Permutation(e.Key.Table).Select(i => i * Mx.KOne).ToKMatrix(n);
+                var Mb = MatrixExt.Permutation(e.Value.Table).Select(i => i * Mx.KOne).ToKMatrix(n);
                 return Mx * Ma - Mb * Mx;
             }).SelectMany(m => m.Where(e => !e.IsZero()))
             .ToHashSet();
@@ -344,7 +331,40 @@ public static class UGCraft
             {
                 Console.WriteLine($"Problem:{ones.ToXSet()}");
                 Console.WriteLine(M2);
+                yield break;
             }
         }
     }
+    
+    public static Perm[] EchelonAbelian(int k, int[] seq)
+    {
+        return AbelianExt.AbToCan(seq).Aggregate(new Perm[0], (gens, q) =>
+        {
+            if (gens.Length == 0)
+                return [FG.Repeat(FG.Cycles(q), k)];
+
+            var g0 = gens[0];
+            var r = g0.Order / q;
+            var gf = FG.ConcatPerm(q.SeqLazy(1).Select(i => g0 ^ (i * r)).ToArray());
+            return gens.Select(e => FG.Repeat(e, q)).Append(gf).ToArray();
+        });
+    }
+
+    public static Perm[] EchelonAbelian(params int[] seq) => EchelonAbelian(1, seq);
+
+    public static Perm[] RegularAbelian(params int[] seq)
+    {
+        return seq.Aggregate(new Perm[0], (gens, q) =>
+        {
+            if (gens.Length == 0)
+                return [FG.Cycles(q)];
+
+            var ord = gens.Aggregate(1, (acc, e) => acc * e.Order);
+            var sn = new Sn(ord * q);
+            var gf = ord.SeqLazy().Select(i => sn.CycleP1(q.SeqLazy().Select(j => i + j * ord).ToArray()))
+                .Aggregate(sn.Neutral(), (acc, e) => acc * e);
+            return gens.Select(e => FG.Repeat(e, q)).Append(gf).ToArray();
+        });
+    }
+
 }
