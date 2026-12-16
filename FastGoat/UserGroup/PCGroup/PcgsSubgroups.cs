@@ -54,6 +54,12 @@ public struct PcgsSubgroups<T> : IElt<PcgsSubgroups<T>> where T : struct, IElt<T
             Factors = IntExt.PrimesDec(Order);
     }
 
+
+    public PcgsSubgroups(Pcgs<T> basePcgs) : this(basePcgs, basePcgs.Seq)
+    {
+        
+    }
+
     public PcgsSubgroups(Pcgs<T> basePcgs, PCseq<T> subGroup) : this(basePcgs, basePcgs.Seq, subGroup)
     {
     }
@@ -97,29 +103,39 @@ public struct PcgsSubgroups<T> : IElt<PcgsSubgroups<T>> where T : struct, IElt<T
     public bool IsTrivial => Order == 1;
     public bool IsProperNormal => IsNormal && IsProper;
 
-    public bool IsProperSubClassOf(PcgsSubgroups<T> other)
+    public bool IsProperSubClassOf(PCseq<T> other)
     {
         var pcgs = BasePcgs;
-        return Order < other.Order && Conjugates.Any(cj => PCGroup.IsPcgsSubGroup(pcgs, other.Representative, cj));
+        var ol = pcgs.LongForm(other);
+        return Order < other.Order && Conjugates.Any(cj => PCGroup.IsPcgsSubGroup(pcgs, ol, cj));
     }
 
-    public bool IsProperSuperClassOf(PcgsSubgroups<T> other)
+    public bool IsProperSubClassOf(PcgsSubgroups<T> other) => IsProperSubClassOf(other.Representative);
+
+    public bool IsProperSuperClassOf(PCseq<T> other)
     {
         var pcgs = BasePcgs;
-        return Order > other.Order && Conjugates.Any(cj => PCGroup.IsPcgsSubGroup(pcgs, cj, other.Representative));
+        return Order > other.Order && Conjugates.Any(cj => PCGroup.IsPcgsSubGroup(pcgs, pcgs.LongForm(cj), other));
     }
 
-    public bool IsSubClassOf(PcgsSubgroups<T> other)
+    public bool IsProperSuperClassOf(PcgsSubgroups<T> other) => IsProperSuperClassOf(other.Representative);
+
+    public bool IsSubClassOf(PCseq<T> other)
     {
         var pcgs = BasePcgs;
-        return Order <= other.Order && Conjugates.Any(cj => PCGroup.IsPcgsSubGroup(pcgs, other.Representative, cj));
+        var ol = pcgs.LongForm(other);
+        return Order <= other.Order && Conjugates.Any(cj => PCGroup.IsPcgsSubGroup(pcgs, ol, cj));
     }
 
-    public bool IsSuperClassOf(PcgsSubgroups<T> other)
+    public bool IsSubClassOf(PcgsSubgroups<T> other) => IsSubClassOf(other.Representative);
+    
+    public bool IsSuperClassOf(PCseq<T> other)
     {
         var pcgs = BasePcgs;
-        return Order >= other.Order && Conjugates.Any(cj => PCGroup.IsPcgsSubGroup(pcgs, cj, other.Representative));
+        return Order >= other.Order && Conjugates.Any(cj => PCGroup.IsPcgsSubGroup(pcgs, pcgs.LongForm(cj), other));
     }
+
+    public bool IsSuperClassOf(PcgsSubgroups<T> other) => IsSuperClassOf(other.Representative);
 
     public bool Equals(PcgsSubgroups<T> other) => Hash == other.Hash &&
                                                   Parent.Equals(other.Parent) && 
