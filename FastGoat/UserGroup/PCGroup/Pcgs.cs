@@ -82,6 +82,13 @@ public readonly struct Pcgs<T> : IElt<Pcgs<T>> where T : struct, IElt<T>
         return h;
     }
 
+    public GroupType TypeGroup(PCseq<T> seq)
+    {
+        var G0 = G;
+        return seq.X.Grid2D().All(e => G0.OpSeq(e.t1, e.t2, G0.Invert(e.t1)).Equals(e.t2))
+            ? GroupType.AbelianGroup
+            : GroupType.NonAbelianGroup;
+    }
     public PCseq<T> LongForm(PCseq<T> xr)
     {
         var n = G.Neutral();

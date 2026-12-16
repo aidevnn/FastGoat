@@ -101,8 +101,7 @@ public static class PCGroup
         return subSeq.X.All(g => pcgs.Sift(seqLong.X, seqLong.R, g).Equals(n));
     }
 
-    public static bool IsPcgsFactor<T>(Pcgs<T> pcgs, int ord, PCseq<T> seqLong, PCseq<T> seq)
-        where T : struct, IElt<T>
+    public static bool IsPcgsFactor<T>(Pcgs<T> pcgs, int ord, PCseq<T> seqLong, PCseq<T> seq) where T : struct, IElt<T>
     {
         if (seqLong.Dim != pcgs.Dim)
             throw new();
@@ -112,7 +111,7 @@ public static class PCGroup
                && seq.Elements(pcgs.G).Select(g => pcgs.Sift(seqLong.X, seqLong.R, g)).Count(e => e.Equals(n)) == 1;
     }
 
-    public static Dictionary<PCseq<T>, PcgsSubgroups<T>> PcgsAllSubGroups<T>(Pcgs<T> pcgs) where T : struct, IElt<T>
+    public static Dictionary<PCseq<T>, PcgsSubgroups<T>> PcgsSubGroups<T>(Pcgs<T> pcgs) where T : struct, IElt<T>
     {
         var G = pcgs.G;
         var actPcgs = ByConjugatePcgs(pcgs);
@@ -148,27 +147,12 @@ public static class PCGroup
             }
         }
 
-        return reprs.OrderBy(e => e.Key.Order).ToDictionary();
+        return reprs.OrderBy(e => e.Key.Order).ThenByDescending(e => e.Value.GroupType == GroupType.AbelianGroup).ToDictionary();
     }
 
-    public static Dictionary<PCseq<T>, HashSet<PCseq<T>>> PcgsRestriction<T>(Pcgs<T> pcgs,
-        Dictionary<PCseq<T>, HashSet<PCseq<T>>> allSubs, PCseq<T> seq)
-        where T : struct, IElt<T>
+    public static AllPcgsSubgroups<T> AllPcgsSubgroups<T>(this Pcgs<T> pcgs) where T : struct, IElt<T>
     {
-        var seqLong = pcgs.LongForm(seq);
-        return allSubs.Where(e => IsPcgsSubGroup(pcgs, seqLong, e.Key))
-            .ToDictionary(e => e.Key, e => e.Value.Where(f => IsPcgsSubGroup(pcgs, seqLong, f)).ToHashSet());
-    }
-
-    public static Dictionary<PCseq<T>, PcgsSubgroups<T>> PcgsRestriction<T>(Pcgs<T> pcgs,
-        Dictionary<PCseq<T>, PcgsSubgroups<T>> allSubs, PCseq<T> seq)
-        where T : struct, IElt<T>
-    {
-        var seqLong = pcgs.LongForm(seq);
-        return allSubs.Where(e => IsPcgsSubGroup(pcgs, seqLong, e.Key))
-            .ToDictionary(
-                e => e.Key, 
-                e => new PcgsSubgroups<T>(pcgs, seq, e.Value.Conjugates.Where(f => IsPcgsSubGroup(pcgs, seqLong, f)).ToArray()));
+        return new(PcgsSubGroups(pcgs).Values.ToArray());
     }
 
     public static PCseq<Coset<T>> PcgsQuo<T>(Pcgs<T> pcgs, PCseq<T> N) where T : struct, IElt<T>
@@ -185,59 +169,6 @@ public static class PCGroup
         var (G, N) = (Z.X[0].G, Z.X[0].H);
         var quo = new Quotient<T>(G, N, fill: false);
         return Z.GenerateGroup(quo, quo.Name);
-    }
-
-    public static IEnumerable<(PCseq<T> n, bool isDirectProd)> PcgsBackwardSeq<T>(Pcgs<T> pcgs,
-        Dictionary<PCseq<T>, HashSet<PCseq<T>>> allSubs) where T : struct, IElt<T>
-    {
-        var maxSubG = allSubs.Keys.MaxBy(e => e.Order);
-        var maxOrd = maxSubG.Order;
-
-        var allProperNorms = allSubs.Where(e => e.Value.Count == 1 && !e.Key.IsTrivial && e.Key.Order != maxOrd)
-            .Select(e => e.Key).ToArray();
-        var (n, k) = allProperNorms
-            .Select(n =>
-            {
-                var (ord, nl) = (maxOrd, pcgs.LongForm(n));
-                return (n, k: allSubs.Where(e => e.Key.Order * n.Order == ord).Select(e => e.Key)
-                    .FirstOrDefault(k => IsPcgsFactor(pcgs, ord, nl, k), n));
-                // return (n, k: allSubs.Keys.FirstOrDefault(k => IsPcgsFactor(pcgs, ord, nl, k), n));
-            })
-            .FirstOrDefault(e => !e.n.Equals(e.k), (n: maxSubG, k: new()));
-
-        yield return (n, allSubs[k].Count == 1);
-
-        if (!n.Equals(maxSubG))
-        {
-            foreach (var (n1, k1) in PcgsBackwardSeq(pcgs, PcgsRestriction(pcgs, allSubs, k)))
-                yield return (n1, k1);
-        }
-    }
-
-    public static IEnumerable<(PCseq<T> n, bool isDirectProd)> PcgsBackwardSeq<T>(Pcgs<T> pcgs,
-        Dictionary<PCseq<T>, PcgsSubgroups<T>> allSubs) where T : struct, IElt<T>
-    {
-        var maxSubG = allSubs.Keys.MaxBy(e => e.Order);
-        var maxOrd = maxSubG.Order;
-
-        var allProperNorms = allSubs.Where(e => e.Value.IsProperNormal && !e.Key.IsTrivial).Select(e => e.Key).ToArray();
-        var (n, k) = allProperNorms
-            .Select(n =>
-            {
-                var (ord, nl) = (maxOrd, pcgs.LongForm(n));
-                return (n, k: allSubs.Where(e => e.Key.Order * n.Order == ord).Select(e => e.Key)
-                    .FirstOrDefault(k => IsPcgsFactor(pcgs, ord, nl, k), n));
-                // return (n, k: allSubs.Keys.FirstOrDefault(k => IsPcgsFactor(pcgs, ord, nl, k), n));
-            })
-            .FirstOrDefault(e => !e.n.Equals(e.k), (n: maxSubG, k: new()));
-
-        yield return (n, allSubs[k].IsNormal);
-
-        if (!n.Equals(maxSubG))
-        {
-            foreach (var (n1, k1) in PcgsBackwardSeq(pcgs, PcgsRestriction(pcgs, allSubs, k)))
-                yield return (n1, k1);
-        }
     }
 
     public static (int i, T xi, int ei, int[] eis)[] SRelators<T>(Pcgs<T> pcgs) where T : struct, IElt<T>

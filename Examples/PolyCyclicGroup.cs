@@ -56,40 +56,40 @@ public static class PolyCyclicGroup
         }
     }
 
-    static void TestSubgroups(Pcgs<Word> pcgs, Dictionary<PCseq<Word>, PcgsSubgroups<Word>> allPcgsSubs,
-        AllSubgroups<Word> allSubsOld)
+    static void TestSubgroups(AllPcgsSubgroups<Word> allPcgsSubs, AllSubgroups<Word> allSubsOld)
     {
+        var pcgs = allPcgsSubs.BasePcgs;
         var G = pcgs.G;
         var digits = allSubsOld.Max(c => c.FullName.Length);
         var fmt = $"{{0,-{digits}}} => {{1}}";
-        var testReprs = allPcgsSubs.Keys.ToDictionary(seq => seq,
+        var testReprs = allPcgsSubs.AllRepresentatives.ToDictionary(seq => seq,
             seq =>
             {
                 var elts = seq.Elements(G);
                 return allSubsOld.Single(c => c.Order == seq.Order && c.Equals(elts));
             });
         var testAll = allSubsOld.SelectMany(c => c.Conjugates.Select(s => pcgs.InducedPCseq(s))).ToHashSet()
-            .SetEquals(allPcgsSubs.Values.SelectMany(c => c.Conjugates).ToHashSet());
+            .SetEquals(allPcgsSubs.All);
 
-        testReprs.Println(s => string.Format(fmt, s.Value, s.Key), $"Subgroups Test:{testAll} {allSubsOld.Infos}");
-        if (!testAll)
+        testReprs.Println(s => string.Format(fmt, s.Value, s.Key), $"Subgroups {allSubsOld.Infos}");
+        if (!allSubsOld.Infos.Equals(allPcgsSubs.Infos) || !testAll)
         {
-            allPcgsSubs.OrderBy(e => e.Key).Println(e => $"{e.Key} => {e.Value.Conjugates.Count}", "Problem");
+            allPcgsSubs.Println(e => $"{e} => {e.Conjugates.Count}", $"Subgroups {allPcgsSubs.Infos}");
             throw new();
         }
 
-        var allSets = allPcgsSubs.SelectMany(c => c.Value.Conjugates).ToDictionary(seq => seq, seq => seq.Elements(G));
+        var allSets = allPcgsSubs.All.ToDictionary(seq => seq, seq => seq.Elements(G));
         Console.WriteLine($"allSets:{allSets.Count}");
         if (allSets.Grid2D(allSets).Where(e => e.t1.Key.Order >= e.t2.Key.Order).Any(e =>
                 PCGroup.IsPcgsSubGroup(pcgs, pcgs.LongForm(e.t1.Key), e.t2.Key) != e.t1.Value.IsSupersetOf(e.t2.Value)))
             throw new();
     }
 
-    static void TestFactors(Pcgs<Word> pcgs, Dictionary<PCseq<Word>, PcgsSubgroups<Word>> allPcgsSubs,
-        AllSubgroups<Word> allSubsOld)
+    static void TestFactors(AllPcgsSubgroups<Word> allPcgsSubs, AllSubgroups<Word> allSubsOld)
     {
+        var pcgs = allPcgsSubs.BasePcgs;
         var G = pcgs.G;
-        var mapReprs = allPcgsSubs.Keys.ToDictionary(seq => seq,
+        var mapReprs = allPcgsSubs.AllRepresentatives.ToDictionary(seq => seq,
             seq =>
             {
                 var elts = seq.Elements(G);
@@ -97,28 +97,18 @@ public static class PolyCyclicGroup
             });
         var mapReprsRev = mapReprs.ToDictionary(e => e.Value, e => e.Key);
         var allProds1 = allSubsOld.DecomposeProducts(allSubsOld.ProperNonTrivialNormalSubgroups())
-            .Select(e => (mapReprsRev[e.lhs], mapReprsRev[e.rhs]))
+            .Select(e => (mapReprsRev[e.lhs], mapReprsRev[e.rhs], e.isDirectProduct))
             .ToHashSet();
-        var ord1 = pcgs.Order;
-        var allProds2a = allPcgsSubs.Where(e => !e.Key.IsTrivial && e.Value.IsProperNormal).Select(e => e.Key)
-            .SelectMany(n =>
-            {
-                var nl = pcgs.LongForm(n);
-                return allPcgsSubs.Where(c => c.Value.IsProperNormal && n.Order <= c.Value.Order).Select(c => c.Key)
-                    .Where(k => PCGroup.IsPcgsFactor(pcgs, ord1, nl, k)).Select(k => (n, k));
-            });
-        var allProds2b = allPcgsSubs.Where(e => !e.Key.IsTrivial && e.Value.IsProperNormal).Select(e => e.Key)
-            .SelectMany(n =>
-            {
-                var nl = pcgs.LongForm(n);
-                return allPcgsSubs.Where(c => !c.Value.IsNormal).Select(c => c.Key)
-                    .Where(k => PCGroup.IsPcgsFactor(pcgs, ord1, nl, k)).Select(k => (n, k));
-            });
-        var allProds2 = allProds2a.Concat(allProds2b).ToHashSet();
+        
+        var allProds2 = allPcgsSubs.DecomposeProducts().ToHashSet();
         var allProds3 = allProds1.ToHashSet();
         allProds3.SymmetricExceptWith(allProds2);
+        var d1 = mapReprs.Max(e => $"{e.Value}".Length);
+        var d2 = allPcgsSubs.AllRepresentatives.Max(e => $"{e}".Length);
+        var fmt = $"N:{{0,-{d1}}} {{1,-{d2}}} K:{{2,-{d1}}} {{3,-{d2}}} IsDirectProd:{{4}}";
+
         allProds2.OrderBy(e => e.Item1)
-            .Println(e => $"N:{mapReprs[e.n]} K:{mapReprs[e.k]} N:{e.n} K:{e.k}",
+            .Println(e => string.Format(fmt, mapReprs[e.N], e.N, mapReprs[e.K], e.K, e.IsDirectProduct),
                 $"allProds1:{allProds1.Count} allProds2:{allProds2.Count}");
         if (allProds3.Count != 0)
         {
@@ -127,13 +117,13 @@ public static class PolyCyclicGroup
         }
     }
 
-    static (Pcgs<T> pcseq, List<(PCseq<T> n, bool isDirectProd)>) TestSplit<T>(Pcgs<T> pcgs) where T : struct, IElt<T>
+    static void TestSplit<T>(AllPcgsSubgroups<T> allPcgsSubs) where T : struct, IElt<T>
     {
-        var backSeq = PCGroup.PcgsBackwardSeq(pcgs, PCGroup.PcgsAllSubGroups(pcgs)).ToList();
-        backSeq.Select((xr, i) => $"{Enumerable.Repeat("    ", i).Glue()}{xr.n,-40} isDirectProd:{xr.isDirectProd}")
+        var pcgs = allPcgsSubs.BasePcgs;
+        var backSeq = allPcgsSubs.PcgsBackwardSeq().ToList();
+        backSeq.Select((seq, i) => $"{Enumerable.Repeat("    ", i).Glue()}{seq.n,-40} isDirectProd:{seq.isDirectProd} {pcgs.TypeGroup(seq.n)}")
             .Println("Backward Sequence");
         Console.WriteLine();
-        return (pcgs, backSeq);
     }
 
     public static void Example1DihedralAndDicyclic()
@@ -156,8 +146,7 @@ public static class PolyCyclicGroup
             pcgsDicn.Display($"{pcgsDicn}");
         }
     }
-
-
+    
     public static void Example2RelatorsAndSifting()
     {
         var ordMax = 24;
@@ -280,13 +269,14 @@ public static class PolyCyclicGroup
                 var pcgs = PCGroup.PolyCyclicSerie(G).First();
                 Console.WriteLine($"{G}:{G.Definition}");
                 pcgs.Display();
-                var allPcgsSubs = PCGroup.PcgsAllSubGroups(pcgs);
+                var allPcgsSubs = pcgs.AllPcgsSubgroups();
+                
                 var allSubsOld = G.AllSubgroups();
                 allSubsOld.Naming();
-
-                TestSubgroups(pcgs, allPcgsSubs, allSubsOld);
-                TestFactors(pcgs, allPcgsSubs, allSubsOld);
-                TestSplit(pcgs);
+                TestSubgroups(allPcgsSubs, allSubsOld);
+                TestFactors(allPcgsSubs, allSubsOld);
+                
+                TestSplit(allPcgsSubs);
 
                 Console.WriteLine();
             }
