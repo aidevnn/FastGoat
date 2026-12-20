@@ -207,6 +207,21 @@ public static class PCGroup
             .ToArray();
     }
 
+    public static Dictionary<(int i, int j), (int i, int p)[]> TableRelators<T>(Pcgs<T> pcgs) where T : struct, IElt<T>
+    {
+        var dicR = new Dictionary<(int i, int j), (int i, int p)[]>();
+        foreach (var (i, _, ei, arr) in SRelators(pcgs))
+            dicR[(i, i)] = arr.Select((e, k) => (k, e)).Where(e => e.e != 0).ToArray();
+
+        foreach (var (i, _, j, _, arr) in RjiRelators(pcgs))
+            dicR[(j, i)] = arr.Select((e, k) => (k, e)).Where(e => e.e != 0).ToArray();
+
+        foreach (var (i, _, j, _, arr) in RijRelators(pcgs))
+            dicR[(i, j)] = arr.Select((e, k) => (k, e)).Where(e => e.e != 0).ToArray();
+
+        return dicR;
+    }
+
     public static string Relators<T>(Pcgs<T> pcgs, bool leftRelators = false) where T : struct, IElt<T>
     {
         var G = pcgs.G;
@@ -240,6 +255,6 @@ public static class PCGroup
 
         relators.UnionWith(RjiRelators(pcgs).Select(e => $"{Conj(Xis, e.i, e.j, false)}{StrRels(Xis, O, e.eis)}"));
 
-        return relators.Glue(", ");
+        return relators.Glue(", ").Replace("i", "t");
     }
 }
