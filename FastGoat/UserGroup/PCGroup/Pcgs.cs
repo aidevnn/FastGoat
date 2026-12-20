@@ -43,6 +43,19 @@ public readonly struct Pcgs<T> : IElt<Pcgs<T>> where T : struct, IElt<T>
 
     public bool IsSplit => PCGroup.SRelators(this).All(e => e.eis.All(ei => ei == 0));
 
+    public string ElementToString(T e)
+    {
+        var seq = ExpVec(e);
+        var Xis = Dim.SeqLazy().Select(i => $"k.{i + 1}").ToArray();
+        var G0 = G;
+        var O = X.Select(xi => G0.ElementsOrders[xi]).ToArray();
+        var strRii = seq.Select((ei, i) => (ei, i))
+            .Select(t => t.ei == 0 ? "" : t.ei == 1 ? Xis[t.i] : $"{Xis[t.i]}^{IntExt.AmodPSigned(t.ei, O[t.i])}")
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .Glue(" * ");
+        return string.IsNullOrEmpty(strRii) ? "()" : strRii;
+    }
+
     public Dictionary<T, int[]> ExpVectorPrepend(T xi, int ri)
     {
         var G0 = G;
@@ -153,26 +166,30 @@ public readonly struct Pcgs<T> : IElt<Pcgs<T>> where T : struct, IElt<T>
     }
 
     public PCseq<T> InducedPCseq(ConcreteGroup<T> H) => InducedPCseq(H.GetGenerators().ToArray());
-    public void Display(string caption = "")
+    public void Display(string caption = "") => Display(Seq, G.Name, caption);
+    public void Display(PCseq<T> seq, string name) => Display(seq, name, "");
+    public void Display(PCseq<T> seq) => Display(seq, $"G[{seq.Order}]", "");
+    public void Display(PCseq<T> seq, string name, string caption)
     {
-        var _X = X.ToArray();
-        var Nord = R.Reverse().Aggregate(new XArray<int>([1]), (acc, e) => acc.Add(e * acc.Last()))
+        var _X = seq.X;
+        var Nord = seq.R.Reverse().Aggregate(new XArray<int>([1]), (acc, e) => acc.Add(e * acc.Last()))
             .Select(o => $"N[{o}]").Reverse().ToArray();
-        var Kord = R.Select(ri => $"K[{ri}]").ToArray();
-        Nord[0] = G.Name;
+        var Kord = seq.R.Select(ri => $"K[{ri}]").ToArray();
+        Nord[0] = name;
         var digitsNormal = Nord.Max(k => k.Length);
         var digitsFactor = Kord.Max(k => k.Length);
-        var digitsBaseGroup = int.Max(G.Name.Length, digitsNormal);
-        var digitsX = X.Max(xi => $"{xi}".Length);
-        var fmt = $"{{0,-{digitsFactor}}} = {{1,{digitsBaseGroup}}}/{{2,{-digitsNormal}}} gen = {{3,{digitsX}}}({{4}})";
+        var digitsBaseGroup = int.Max(name.Length, digitsNormal);
+        var digitsX = seq.X.Max(xi => $"{xi}".Length);
+        var fmt = $"{{0,-{digitsFactor}}} = {{1,{digitsBaseGroup}}}/{{2,-{digitsNormal}}} gen = {{3,{digitsX}}}{{4,-{digitsNormal + 2}}} -> {{5}}";
         if (!string.IsNullOrEmpty(caption))
             Console.WriteLine(caption);
 
+        var eltStr = ElementToString;
         Kord.Select((k, i) => (k, i))
-            .Println(e => string.Format(fmt, e.k, Nord[e.i], Nord[e.i + 1], _X[e.i], Nord[e.i + 1]), $"{Nord.Glue(" > ")}");
+            .Println(e => string.Format(fmt, e.k, Nord[e.i], Nord[e.i + 1], _X[e.i], $"({Nord[e.i + 1]})", eltStr(_X[e.i])), $"{Nord.Glue(" > ")}");
         Console.WriteLine();
     }
-
+    
     public override int GetHashCode() => Hash;
 
     public override string ToString() => $"{Seq}";
