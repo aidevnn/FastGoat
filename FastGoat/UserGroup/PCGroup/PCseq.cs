@@ -31,10 +31,17 @@ public readonly struct PCseq<T> : IElt<PCseq<T>> where T : struct, IElt<T>
         var R1 = R.Where((_, i) => set.Contains(i)).ToArray();
         return new(X1, R1);
     }
-    
+
+    public PCseq<T> Skip(HashSet<int> set)
+    {
+        var X1 = X.Where((_, i) => !set.Contains(i)).ToArray();
+        var R1 = R.Where((_, i) => !set.Contains(i)).ToArray();
+        return new(X1, R1);
+    }
+
     public (PCseq<T> h, PCseq<T> t) Split(int k) => Split(k.SeqLazy().ToHashSet());
 
-    public (PCseq<T> h, PCseq<T> t) Split(HashSet<int> set) => (Take(Dim.SeqLazy().Except(set).ToHashSet()), Take(set));
+    public (PCseq<T> h, PCseq<T> t) Split(HashSet<int> set) => (Skip(set), Take(set));
 
     public bool IsTrivial => Dim == 0;
     public int Order { get; }
@@ -55,7 +62,7 @@ public readonly struct PCseq<T> : IElt<PCseq<T>> where T : struct, IElt<T>
 
         return X.SequenceCompareTo(other.X);
     }
-
+    
     public HashSet<T> Elements(ConcreteGroup<T> G)
     {
         return ExponentVectors(G).Keys.ToHashSet();
