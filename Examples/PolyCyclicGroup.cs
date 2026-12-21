@@ -35,18 +35,18 @@ public static class PolyCyclicGroup
         foreach (var sub in allSubs.Select(s => pcgs.InducedPCseq([..s.GetGenerators()])))
         {
             var expVec = sub.ExponentVectors(G);
-            var sl = pcgs.LongForm(sub);
-            var table = G.Select(e => (e, h: pcgs.Sift(sl.X, sl.R, e)))
-                .Select(e => (e.e, e.h, pow: expVec[G.Op(e.e, G.Invert(e.h))]))
-                .Select(e => (e.e, e.h, e.pow,
-                    r: G.OpSeq(sub.X.Zip(e.pow).Select(f => G.Times(f.First, f.Second)).Append(e.h))))
+            var fmsSub = pcgs.FMembership(sub);
+            var table = G.Select(e => (e, fms: fmsSub(e)))
+                .Select(e => (e.e, e.fms.h, e.fms.expVec))
+                .Select(e => (e.e, e.h, e.expVec,
+                    r: G.OpSeq(sub.X.Zip(e.expVec).Select(f => G.Times(f.First, f.Second)).Append(e.h))))
                 .ToArray();
             var ker = table.Where(e => e.h.Equals(G.Neutral())).Select(e => e.e).Order().ToXArray();
 
             var digitsG = G.Max(xi => $"{xi}".Length);
             var digits = sub.XiRi.Select(e => $"{e.xi}^{e.ri}").Glue(" * ").Length + digitsG + 3;
             var fmt = $"{{0,-{digitsG}}} = {{1,-{digits}}} ?= {{2,-{digitsG}}}";
-            table.Println(e => string.Format(fmt, e.e, ShowSift(pcgs.X, e.pow, e.h), e.r),
+            table.Println(e => string.Format(fmt, e.e, ShowSift(pcgs.X, e.expVec, e.h), e.r),
                 $"{sub} {{e in G, Sift(sub, e) = ()}} count:{ker.Count} equal sub: {expVec.Keys.ToHashSet().SetEquals(ker)}");
 
             if (table.Any(e => !e.e.Equals(e.r)) || ker.Count != sub.Order)
@@ -81,7 +81,7 @@ public static class PolyCyclicGroup
         var allSets = allPcgsSubs.All.ToDictionary(seq => seq, seq => seq.Elements(G));
         Console.WriteLine($"allSets:{allSets.Count}");
         if (allSets.Grid2D(allSets).Where(e => e.t1.Key.Order >= e.t2.Key.Order).Any(e =>
-                PCGroup.IsPcgsSubGroup(pcgs, pcgs.LongForm(e.t1.Key), e.t2.Key) != e.t1.Value.IsSupersetOf(e.t2.Value)))
+                PCGroup.IsPcgsSubGroup(pcgs, e.t1.Key, e.t2.Key) != e.t1.Value.IsSupersetOf(e.t2.Value)))
             throw new();
     }
 
@@ -230,6 +230,8 @@ public static class PolyCyclicGroup
             // [6]< X:[b3, a2] R:[2, 3] >
 
             Console.WriteLine();
+            Console.WriteLine($"Kseq IsPcgsFactor of Nseq:{PCGroup.IsPcgsFactor(pcgs, G.Order, Nseq, Kseq)}"); // True
+            Console.WriteLine();
         }
 
         {
@@ -246,8 +248,7 @@ public static class PolyCyclicGroup
             // [12]< X:[ba2b2, a3, b2] R:[2, 2, 3] >
 
             Console.WriteLine();
-            Console.WriteLine(
-                $"Kseq IsPcgsFactor of Nseq:{PCGroup.IsPcgsFactor(pcgs, G.Order, pcgs.LongForm(Nseq), Kseq)}"); // True
+            Console.WriteLine($"Kseq IsPcgsFactor of Nseq:{PCGroup.IsPcgsFactor(pcgs, G.Order, Nseq, Kseq)}"); // True
         }
     }
     

@@ -102,16 +102,6 @@ public readonly struct Pcgs<T> : IElt<Pcgs<T>> where T : struct, IElt<T>
             ? GroupType.AbelianGroup
             : GroupType.NonAbelianGroup;
     }
-    public PCseq<T> LongForm(PCseq<T> xr)
-    {
-        var n = G.Neutral();
-        var dim = Dim;
-        var depth = Depth;
-        var depths = xr.XiRi.ToDictionary(e => depth(e.xi).depth, e => (e.xi, e.ri));
-        var x = dim.SeqLazy().Select(i => depths.ContainsKey(i) ? depths[i].xi : n).ToArray();
-        var r = dim.SeqLazy().Select(i => depths.ContainsKey(i) ? depths[i].ri : 1).ToArray();
-        return new(x, r);
-    }
 
     public PCseq<T> InducedPCseq(T[] gensH)
     {
@@ -166,6 +156,40 @@ public readonly struct Pcgs<T> : IElt<Pcgs<T>> where T : struct, IElt<T>
     }
 
     public PCseq<T> InducedPCseq(ConcreteGroup<T> H) => InducedPCseq(H.GetGenerators().ToArray());
+    
+    public Dictionary<int, (int i, T xi, int ri, int depth, int lt)> XiRiDepthLT(PCseq<T> seq)
+    {
+        var depth = Depth;
+        return seq.XiRi.Select((e, i) => (i, e.xi, e.ri, dlt: depth(e.xi)))
+            .ToDictionary(f => f.dlt.depth, f => (f.i, f.xi, f.ri, f.dlt.depth, f.dlt.lt));
+    }
+
+    public (T h, int[] expVec) Membership(PCseq<T> seq, Dictionary<int, (int i, T xi, int ri, int depth, int lt)> xiRiDepthLt, T g)
+    {
+        if (seq.IsTrivial)
+            return (g, []);
+        
+        var e = Enumerable.Repeat(0, seq.Dim).ToArray();
+        var h = g;
+        var (d, lh) = Depth(h);
+        while (xiRiDepthLt.TryGetValue(d, out var j))
+        {
+            var f = IntExt.AmodP(lh * IntExt.InvModPbez(j.lt, j.ri), j.ri);
+            e[j.i] = f;
+            h = G.Op(G.Times(j.xi, -f), h);
+            (d, lh) = Depth(h);
+        }
+
+        return (h, e);
+    }
+
+    public Func<T, (T h, int[] expVec)> FMembership(PCseq<T> seq)
+    {
+        var xiRiDepthLT = XiRiDepthLT(seq);
+        var membership = Membership;
+        return g => membership(seq, xiRiDepthLT, g);
+    }
+
     public void Display(string caption = "") => Display(Seq, G.Name, caption);
     public void Display(PCseq<T> seq, string name) => Display(seq, name, "");
     public void Display(PCseq<T> seq) => Display(seq, $"G[{seq.Order}]", "");

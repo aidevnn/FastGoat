@@ -92,23 +92,27 @@ public static class PCGroup
         return Group.Orbits(pcgs.X.ToHashSet(), actPcgs, seq).Count == 1;
     }
 
-    public static bool IsPcgsSubGroup<T>(Pcgs<T> pcgs, PCseq<T> seqLong, PCseq<T> subSeq) where T : struct, IElt<T>
+    public static bool IsPcgsSubGroup<T>(Pcgs<T> pcgs, PCseq<T> subSeqH, Func<T, (T h, int[] expVec)> fmsH, PCseq<T> subSeqK) where T : struct, IElt<T>
     {
-        if (seqLong.Dim != pcgs.Dim)
-            throw new();
-
         var n = pcgs.G.Neutral();
-        return subSeq.X.All(g => pcgs.Sift(seqLong.X, seqLong.R, g).Equals(n));
+        return subSeqK.X.All(g => fmsH(g).h.Equals(n));
     }
 
-    public static bool IsPcgsFactor<T>(Pcgs<T> pcgs, int ord, PCseq<T> seqLong, PCseq<T> seq) where T : struct, IElt<T>
+    public static bool IsPcgsSubGroup<T>(Pcgs<T> pcgs, PCseq<T> subSeqH, PCseq<T> subSeqK) where T : struct, IElt<T>
     {
-        if (seqLong.Dim != pcgs.Dim)
-            throw new();
+        return IsPcgsSubGroup(pcgs, subSeqH, pcgs.FMembership(subSeqH), subSeqK);
+    }
 
+    public static bool IsPcgsFactor<T>(Pcgs<T> pcgs, int ord, PCseq<T> seqN, Func<T, (T h, int[] expVec)> fmsN, PCseq<T> seqK) 
+        where T : struct, IElt<T>
+    {
         var n = pcgs.G.Neutral();
-        return ord == seqLong.Order * seq.Order 
-               && seq.Elements(pcgs.G).Select(g => pcgs.Sift(seqLong.X, seqLong.R, g)).Count(e => e.Equals(n)) == 1;
+        return ord == seqN.Order * seqK.Order && seqK.Elements(pcgs.G).Select(g => fmsN(g).h).Count(e => e.Equals(n)) == 1;
+    }
+
+    public static bool IsPcgsFactor<T>(Pcgs<T> pcgs, int ord, PCseq<T> seqN, PCseq<T> seqK) where T : struct, IElt<T>
+    {
+        return IsPcgsFactor(pcgs, ord, seqN, pcgs.FMembership(seqN), seqK);
     }
 
     public static Dictionary<PCseq<T>, PcgsSubgroups<T>> PcgsSubGroups<T>(Pcgs<T> pcgs) where T : struct, IElt<T>

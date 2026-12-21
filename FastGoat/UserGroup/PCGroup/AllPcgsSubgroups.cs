@@ -60,11 +60,11 @@ public readonly struct AllPcgsSubgroups<T> : IEnumerable<PcgsSubgroups<T>> where
     public AllPcgsSubgroups<T> PcgsRestriction(PCseq<T> top)
     {
         var pcgs = BasePcgs;
-        var seqLong = BasePcgs.LongForm(top);
+        var fmsTop = pcgs.FMembership(top);
         var resSubgroups = AllSubgroupConjugates.Where(e => e.IsSubClassOf(top))
             .Select(e =>
             {
-                var subs = e.Conjugates.Where(f => PCGroup.IsPcgsSubGroup(pcgs, seqLong, f)).ToArray();
+                var subs = e.Conjugates.Where(f => PCGroup.IsPcgsSubGroup(pcgs, top, fmsTop, f)).ToArray();
                 return new PcgsSubgroups<T>(pcgs, top,subs);
             })
             .ToArray();
@@ -83,9 +83,9 @@ public readonly struct AllPcgsSubgroups<T> : IEnumerable<PcgsSubgroups<T>> where
         var (N, K) = allProperNorms
             .Select(N =>
             {
-                var (ord, nl) = (maxOrd, pcgs.LongForm(N.Representative));
+                var (ord, Nrep, fmsN) = (maxOrd, N.Representative, pcgs.FMembership(N.Representative));
                 return (N, K: allSubs.Where(k => k.Order * N.Order == ord)
-                    .FirstOrDefault(k => PCGroup.IsPcgsFactor(pcgs, ord, nl, k.Representative), N));
+                    .FirstOrDefault(k => PCGroup.IsPcgsFactor(pcgs, ord, Nrep, fmsN, k.Representative), N));
             })
             .FirstOrDefault(e => !e.N.Equals(e.K), (N: ParentClass, K: TrivialClass));
 
@@ -162,16 +162,16 @@ public readonly struct AllPcgsSubgroups<T> : IEnumerable<PcgsSubgroups<T>> where
         var directProds = allSubgroups.Where(e => !e.IsTrivial && e.IsProperNormal).Select(n => n.Representative)
             .SelectMany(n =>
             {
-                var nl = pcgs.LongForm(n);
+                var fmsN = pcgs.FMembership(n);
                 return allSubgroups.Where(c => c.IsProperNormal && n.Order <= c.Order).Select(k => k.Representative)
-                    .Where(k => PCGroup.IsPcgsFactor(pcgs, ord1, nl, k)).Select(k => (n, k, true));
+                    .Where(k => PCGroup.IsPcgsFactor(pcgs, ord1, n, fmsN, k)).Select(k => (n, k, true));
             });
         var semiDirectProd = allSubgroups.Where(e => !e.IsTrivial && e.IsProperNormal).Select(n => n.Representative)
             .SelectMany(n =>
             {
-                var nl = pcgs.LongForm(n);
+                var fmsN = pcgs.FMembership(n);
                 return allSubgroups.Where(c => !c.IsNormal).Select(k => k.Representative)
-                    .Where(k => PCGroup.IsPcgsFactor(pcgs, ord1, nl, k)).Select(k => (n, k, false));
+                    .Where(k => PCGroup.IsPcgsFactor(pcgs, ord1, n, fmsN, k)).Select(k => (n, k, false));
             });
 
         return directProds.Concat(semiDirectProd);
