@@ -7,8 +7,8 @@ namespace FastGoat.UserGroup.PCGroup;
 
 public readonly struct PCseq<T> : IElt<PCseq<T>> where T : struct, IElt<T>
 {
-    
-    public PCseq() : this([],[])
+
+    public PCseq() : this([], [])
     {
     }
 
@@ -47,7 +47,7 @@ public readonly struct PCseq<T> : IElt<PCseq<T>> where T : struct, IElt<T>
     public int Order { get; }
     public int Dim { get; }
     public PCseq<T> Prepend(T xi, int ri) => new([xi, ..X], [ri, ..R]);
-    
+
     public bool Equals(PCseq<T> other) => Dim == other.Dim && X.SequenceEqual(other.X);
 
     public int CompareTo(PCseq<T> other)
@@ -55,32 +55,15 @@ public readonly struct PCseq<T> : IElt<PCseq<T>> where T : struct, IElt<T>
         var compOrder = Order.CompareTo(other.Order);
         if (compOrder != 0)
             return compOrder;
-        
+
         var compLength = Dim.CompareTo(other.Dim);
         if (compLength != 0)
             return compLength;
 
         return X.SequenceCompareTo(other.X);
     }
-    
-    public HashSet<T> Elements(ConcreteGroup<T> G)
-    {
-        return ExponentVectors(G).Keys.ToHashSet();
-        var set = G.C1.ToHashSet();
-        foreach (var (xi, ri) in XiRi)
-        {
-            foreach (var (e1, e2) in ri.SeqLazy().Select(k => G.Times(xi, k)).Grid2D(set.ToArray()))
-                set.Add(G.Op(e1, e2));
-        }
-        return set;
-    }
 
-    public HashSet<T> AllElements(IGroup<T> G)
-    {
-        if (Dim == 0)
-            return [G.Neutral()];
-        return Group.GenerateElements(G, X);
-    }
+    public HashSet<T> Elements(ConcreteGroup<T> G) => ExponentVectors(G).Keys.ToHashSet();
 
     public ConcreteGroup<T> GenerateGroup(IGroup<T> G, string name = "H")
     {
