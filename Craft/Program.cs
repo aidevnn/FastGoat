@@ -27,31 +27,3 @@ using FastGoat.UserGroup.Words.Tools;
 //////////////////////////////////
 
 Console.WriteLine("Hello World");
-
-Perm.Style = DisplayPerm.CyclesComma;
-
-
-{
-    var maxOrd = 32;
-    for (int ord = 1; ord <= maxOrd; ord++)
-    {
-        if (ord == 64)
-            continue;
-        foreach (var G in FG.AllGroupsOfOrder(ord).Where(g => g.GroupType == GroupType.NonAbelianGroup))
-        {
-            if (!Group.IsSoluble(G))
-                continue;
-            
-            var pcgs = PCGroup.PolyCyclicSerie(G).First();
-            pcgs.Display(PCGroup.Relators(pcgs));
-    
-            var pcgs2 = new PCGS(pcgs.R, PCGroup.TableRelators(pcgs));
-            var Pcgs = Group.Create(pcgs2);
-            DisplayGroup.HeadElements(Pcgs);
-            if (!GroupCraft.AreIsomorphic(G, Pcgs))
-                throw new();
-
-            Console.WriteLine();
-        }
-    }
-}

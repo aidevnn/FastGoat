@@ -261,4 +261,9 @@ public static class PCGroup
 
         return relators.Glue(", ").Replace("i", "t");
     }
+
+    public static PcgsGroup Create<T>(Pcgs<T> pcgsT) where T : struct, IElt<T>
+    {
+        return new(new PcgsBaseGroup(pcgsT.R, TableRelators(pcgsT)));
+    }
 }

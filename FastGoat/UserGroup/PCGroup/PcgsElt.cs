@@ -3,21 +3,23 @@ using FastGoat.Structures;
 using FastGoat.Structures.Subgroups;
 using FastGoat.Structures.VecSpace;
 
-namespace Craft.Craft;
+namespace FastGoat.UserGroup.PCGroup;
 
 public readonly struct PcgsElt : IElt<PcgsElt>
 {
-    public XArray<(Xi xi, int ei)> Elt { get; }
+    public (Xi xi, int ei)[] Elt { get; }
 
     public PcgsElt()
     {
-        Elt = new();
+        Elt = [];
     }
 
     public PcgsElt(Xi xi)
     {
-        Elt = new([(xi, 1)]);
+        Elt = [(xi, 1)];
     }
+
+    public int Count => Elt.Length;
 
     public PcgsElt(IEnumerable<(Xi xi, int ei)> elt)
     {
@@ -43,10 +45,10 @@ public readonly struct PcgsElt : IElt<PcgsElt>
             }
         }
 
-        Elt = stack.Reverse().Where(e => e.ei != 0).ToXArray();
+        Elt = stack.Reverse().Where(e => e.ei != 0).ToArray();
     }
-    
-    public int Hash => Elt.Count;
+
+    public int Hash => Elt.Length;
 
     public PcgsElt Invert() => new(Elt.Reverse().Select(e => (e.xi, -e.ei)));
 
@@ -63,16 +65,18 @@ public readonly struct PcgsElt : IElt<PcgsElt>
 
     public PcgsElt Op(PcgsElt other) => new(Elt.Concat(other.Elt));
 
-    public bool Equals(PcgsElt other) => Elt.Equals(other.Elt);
+    public bool Equals(PcgsElt other) => Count == other.Count && Elt.SequenceEqual(other.Elt);
 
-    public int CompareTo(PcgsElt other) => Elt.CompareTo(other.Elt);
+    public int CompareTo(PcgsElt other) => Elt.SequenceCompareTo(other.Elt);
     public PcgsElt Take(int k) => new(Elt.Take(k));
     public PcgsElt Skip(int k) => new(Elt.Skip(k));
 
     public (Xi xi, int ei) this[int index] => Elt[index];
 
+    public override int GetHashCode() => Hash;
+
     public override string ToString()
     {
-        return Elt.Count == 0 ? "()" : Elt.Select(e => e.ei == 1 ? $"{e.xi}" : $"{e.xi}^{e.ei}").Glue(" * ");
+        return Count == 0 ? "()" : Elt.Select(e => e.ei == 1 ? $"{e.xi}" : $"{e.xi}^{e.ei}").Glue(" * ");
     }
 }

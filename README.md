@@ -617,3 +617,10 @@ Rank of elliptic curves and the Birch Swinnerton-Dyer conjecture.
 Department of Mathematics
 Princeton University.
 <i>Analytic rank</i>
+
+[Handbook of Computational Group Theory](https://www.routledge.com/Handbook-of-Computational-Group-Theory/Holt-Eick-OBrien/p/book/9780367659448)
+<b>Derek F. Holt, Bettina Eick, Eamonn A. O'Brien.</b>
+Handbook of Computational Group Theory.
+First Edition
+Chapman & Hall 2005.
+<i>Chapter 8. Computation with Polycyclic Groups</i>

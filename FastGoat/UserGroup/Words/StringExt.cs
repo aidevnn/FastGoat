@@ -69,7 +69,7 @@ public static class StringExt
         return stack.Reverse();
     }
 
-    static IEnumerable<(char c, int pow)> ParseReducedWord(string word)
+    public static IEnumerable<(char c, int pow)> ParseReducedWord(string word)
     {
         List<(char c, int pow)> letters = new();
         foreach (Match m in regX.Matches(word))
@@ -105,6 +105,7 @@ public static class StringExt
 
     static string ExtendLetters(IEnumerable<(char c, int pow)> letters) => letters.Select(ExtendLetters).Glue();
     public static string ReducedWordForm1(string word) => ParseReducedWord(word).Select(OneLetter).Glue();
+    public static string ReducedWordForm1(IEnumerable<(char c, int pow)> letters) => letters.Select(OneLetter).Glue();
     public static string ReducedWordForm2(string word) => ExtendLetters(ParseReducedWord(word));
 
     public static string ExpandRelator(string r)

@@ -285,4 +285,36 @@ public static class PolyCyclicGroup
 
         GlobalStopWatch.Show();
     }
+
+    public static void Example6PcgsBaseGroup()
+    {
+        var maxOrd = 24;
+        for (int ord = 1; ord <= maxOrd; ord++)
+        {
+            foreach (var G in FG.AllGroupsOfOrder(ord).Where(g => g.GroupType == GroupType.NonAbelianGroup))
+            {
+                if (!Group.IsSoluble(G))
+                    continue;
+            
+                var pcgs = PCGroup.PolyCyclicSerie(G).First();
+                pcgs.Display(PCGroup.Relators(pcgs));
+    
+                var Pcgs = PCGroup.Create(pcgs);
+                DisplayGroup.HeadElements(Pcgs);
+                if (!G.IsIsomorphicTo(Pcgs))
+                    throw new();
+            
+                var bg = Pcgs.PcgsBaseGroup;
+                5.SeqLazy().Select(_ => IntExt.Rng.Next(3, 7).SeqLazy().Select(_ => IntExt.Rng.Next(bg.Dim)))
+                    .Select(l => l.Select(e => (bg.X[e].xi[0], IntExt.Rng.Next(1, bg.R[e]))).Shuffle().ToArray())
+                    .Select(l => StringExt.ReducedWordForm1(l))
+                    .Distinct()
+                    .ToDictionary(s => s, s => bg[s])
+                    .Println("Word to PcgsElt");
+            
+                Console.WriteLine(Pcgs.Definition);
+                Console.WriteLine();
+            }
+        }
+    }
 }
