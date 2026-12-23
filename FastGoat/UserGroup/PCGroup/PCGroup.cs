@@ -228,6 +228,13 @@ public static class PCGroup
 
     public static string Relators<T>(Pcgs<T> pcgs, bool leftRelators = false) where T : struct, IElt<T>
     {
+        var dicR = TableRelators(pcgs);
+        return Relators(pcgs, dicR, leftRelators);
+    }
+
+    public static string Relators<T>(Pcgs<T> pcgs, Dictionary<(int i, int j), (int i, int p)[]> dicR, bool leftRelators = false) 
+        where T : struct, IElt<T>
+    {
         var G = pcgs.G;
         var X = pcgs.X;
         var R = pcgs.R;
@@ -249,21 +256,32 @@ public static class PCGroup
             return left ? $"{b}-1{a}{b}" : $"{b}{a}{b}-1";
         }
 
+        int[] Pows((int e, int p)[] pows)
+        {
+            var set = pows.ToDictionary(e => e.e, e => e.p);
+            return pcgs.Dim.SeqLazy().Select(k => set.ContainsKey(k) ? set[k] : 0).ToArray();
+        }
+
         var O = X.Select(xi => G.ElementsOrders[xi]).ToArray();
         var relators = new HashSet<string>(G.Order);
         var Xis = X.Length.SeqLazy().ToDictionary(i => i, i => $"{(char)('a' + i)}");
-        relators.UnionWith(SRelators(pcgs).Select(e => $"{Xis[e.i]}{e.ei}{StrRels(Xis, O, e.eis)}"));
+        var S = dicR.Where(e => e.Key.i == e.Key.j).Select(e => (e.Key.i, eis: Pows(e.Value)));
+        var Rij = dicR.Where(e => e.Key.i > e.Key.j).Select(e => (e.Key.i, e.Key.j, eis: Pows(e.Value)));
+        var Rji = dicR.Where(e => e.Key.i < e.Key.j).Select(e => (e.Key.i, e.Key.j, eis: Pows(e.Value)));
+        relators.UnionWith(S.Select(e => $"{Xis[e.i]}{R[e.i]}{StrRels(Xis, O, e.eis)}"));
 
         if (leftRelators)
-            relators.UnionWith(RijRelators(pcgs).Select(e => $"{Conj(Xis, e.i, e.j, true)}{StrRels(Xis, O, e.eis)}"));
+            relators.UnionWith(Rij.Select(e => $"{Conj(Xis, e.i, e.j, true)}{StrRels(Xis, O, e.eis)}"));
 
-        relators.UnionWith(RjiRelators(pcgs).Select(e => $"{Conj(Xis, e.i, e.j, false)}{StrRels(Xis, O, e.eis)}"));
+        relators.UnionWith(Rji.Select(e => $"{Conj(Xis, e.j, e.i, false)}{StrRels(Xis, O, e.eis)}"));
 
         return relators.Glue(", ").Replace("i", "t");
     }
 
-    public static PcgsGroup Create<T>(Pcgs<T> pcgsT) where T : struct, IElt<T>
+    public static PcgsWG CreateWG<T>(Pcgs<T> pcgs) where T : struct, IElt<T>
     {
-        return new(new PcgsBaseGroup(pcgsT.R, TableRelators(pcgsT)));
+        var tableRelators = TableRelators(pcgs);
+        var rels = Relators(pcgs, tableRelators);
+        return new PcgsWG(pcgs.R, tableRelators, new(rels, pcgs.R));
     }
 }

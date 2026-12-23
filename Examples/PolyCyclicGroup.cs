@@ -297,22 +297,21 @@ public static class PolyCyclicGroup
                     continue;
             
                 var pcgs = PCGroup.PolyCyclicSerie(G).First();
-                pcgs.Display(PCGroup.Relators(pcgs));
+                pcgs.Display();
     
-                var Pcgs = PCGroup.Create(pcgs);
+                var Pcgs = PCGroup.CreateWG(pcgs);
+                Console.WriteLine($"{G} = {Pcgs.Definition}");
                 DisplayGroup.HeadElements(Pcgs);
                 if (!G.IsIsomorphicTo(Pcgs))
                     throw new();
-            
-                var bg = Pcgs.PcgsBaseGroup;
-                5.SeqLazy().Select(_ => IntExt.Rng.Next(3, 7).SeqLazy().Select(_ => IntExt.Rng.Next(bg.Dim)))
-                    .Select(l => l.Select(e => (bg.X[e].xi[0], IntExt.Rng.Next(1, bg.R[e]))).Shuffle().ToArray())
-                    .Select(l => StringExt.ReducedWordForm1(l))
+                
+                5.SeqLazy().Select(_ => IntExt.Rng.Next(5, 10).SeqLazy().Select(_ => IntExt.Rng.Next(pcgs.Dim)))
+                    .Select(l => l.Select(e => (Pcgs.X[e], IntExt.Rng.Next(-Pcgs.R[e] + 1, Pcgs.R[e]))).Shuffle().ToArray())
+                    .Select(l => StringExt.ReducedWordForm1(StringExt.Reduce(l)))
                     .Distinct()
-                    .ToDictionary(s => s, s => bg[s])
-                    .Println("Word to PcgsElt");
-            
-                Console.WriteLine(Pcgs.Definition);
+                    .ToDictionary(s => s, s => Pcgs[s])
+                    .Println("Rewrite Words");
+                
                 Console.WriteLine();
             }
         }

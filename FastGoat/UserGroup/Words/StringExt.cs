@@ -110,6 +110,7 @@ public static class StringExt
     public static string ReducedWordForm1(string word) => ParseReducedWord(word).Select(OneLetter).Glue();
     public static string ReducedWordForm1(IEnumerable<(char c, int pow)> letters) => letters.Select(OneLetter).Glue();
     public static string ReducedWordForm2(string word) => ExtendLetters(ParseReducedWord(word));
+    public static string ReducedWordForm2(IEnumerable<(char c, int pow)> letters) => ExtendLetters(letters);
 
     public static string ExpandRelator(string r)
     {
