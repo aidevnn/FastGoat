@@ -195,6 +195,15 @@ public readonly struct Pcgs<T> : IElt<Pcgs<T>> where T : struct, IElt<T>
     public void Display(PCseq<T> seq) => Display(seq, $"G[{seq.Order}]", "");
     public void Display(PCseq<T> seq, string name, string caption)
     {
+        if (!string.IsNullOrEmpty(caption))
+            Console.WriteLine(caption);
+        if (seq.Dim == 0)
+        {
+            Console.WriteLine("C1");
+            Console.WriteLine();
+            return;
+        }
+        
         var _X = seq.X;
         var Nord = seq.R.Reverse().Aggregate(new XArray<int>([1]), (acc, e) => acc.Add(e * acc.Last()))
             .Select(o => $"N[{o}]").Reverse().ToArray();
@@ -205,8 +214,6 @@ public readonly struct Pcgs<T> : IElt<Pcgs<T>> where T : struct, IElt<T>
         var digitsBaseGroup = int.Max(name.Length, digitsNormal);
         var digitsX = seq.X.Max(xi => $"{xi}".Length);
         var fmt = $"{{0,-{digitsFactor}}} = {{1,{digitsBaseGroup}}}/{{2,-{digitsNormal}}} gen = {{3,{digitsX}}}{{4,-{digitsNormal + 2}}} -> {{5}}";
-        if (!string.IsNullOrEmpty(caption))
-            Console.WriteLine(caption);
 
         var eltStr = ElementToString;
         Kord.Select((k, i) => (k, i))
