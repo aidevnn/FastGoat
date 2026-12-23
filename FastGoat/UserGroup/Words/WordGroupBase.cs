@@ -15,6 +15,24 @@ public class WordGroupBase : IGroup<Word>
         Elements = new() { Neutral() };
     }
 
+    public WordGroupBase(string relators, int[] r)
+    {
+        Hash = Guid.NewGuid().GetHashCode();
+        Relators = relators;
+        Generators = relators.Where(char.IsLetter).Select(char.ToLower).Distinct().Ascending().ToArray();
+        Name = $"WG[{Generators.Glue(",")}]";
+        if (r.Length != Generators.Length || r.Any(ri => !IntExt.IsPrime(ri)))
+            throw new GroupException(GroupExceptionType.GroupDef);
+
+        var wg = this;
+        Elements = Generators.Zip(r)
+            .Select(e => e.Second.SeqLazy().Select(k => Enumerable.Repeat(e.First, k).Glue()).ToArray())
+            .MultiLoop()
+            .Select(l => l.Aggregate("", (acc, wi) => acc + wi))
+            .Select(w => new Word(wg, w)).Order()
+            .ToHashSet();
+    }
+
     private HashSet<Word> Elements { get; }
     public string Relators { get; }
 
