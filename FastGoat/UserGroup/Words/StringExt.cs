@@ -45,15 +45,15 @@ public static class StringExt
         return s.Reverse();
     }
 
-    static IEnumerable<(char c, int pow)> Reduce(IEnumerable<(char c, int pow)> letters)
+    public static IEnumerable<(char c, int pow)> Reduce(IEnumerable<(char c, int pow)> letters)
     {
         Stack<(char c, int pow)> stack = new();
         foreach (var l in letters)
         {
             if (stack.Count == 0)
             {
-                stack.Push(l);
-                continue;
+                if (l.pow != 0)
+                    stack.Push(l);
             }
             else if (l.c == stack.Peek().c)
             {
@@ -63,7 +63,10 @@ public static class StringExt
                     stack.Push((l.c, p));
             }
             else
-                stack.Push(l);
+            {
+                if (l.pow != 0)
+                    stack.Push(l);
+            }
         }
 
         return stack.Reverse();
